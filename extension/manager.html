@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <title>VidDrop — Downloads</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+      background: #0a0a0f; color: #f0f0f5; min-height: 100vh; padding: 32px;
+    }
+    .header {
+      display: flex; align-items: center; gap: 14px; margin-bottom: 32px;
+      max-width: 760px; margin-left: auto; margin-right: auto;
+    }
+    .logo { width: 44px; height: 44px; background: linear-gradient(135deg, #a855f7, #7c3aed); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
+    .header-text h1 { font-size: 22px; font-weight: 700; }
+    .header-text p  { font-size: 12px; color: #6b6b80; margin-top: 2px; }
+    .server-status { margin-left: auto; display: flex; align-items: center; gap: 7px; font-size: 12px; color: #6b6b80; flex-shrink: 0; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #3a3a50; }
+    .dot.ok    { background: #4ade80; box-shadow: 0 0 8px #4ade8088; }
+    .dot.error { background: #f87171; }
+    .live-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: #a855f7; margin-left: 10px; vertical-align: middle; }
+    .pulse { width: 6px; height: 6px; border-radius: 50%; background: #a855f7; animation: pulse 1.4s ease-in-out infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.3;transform:scale(0.6)} }
+
+    .content { max-width: 760px; margin: 0 auto; }
+
+    .empty { text-align: center; padding: 80px 20px; color: #3a3a50; }
+    .empty .icon { font-size: 52px; margin-bottom: 16px; }
+    .empty h2 { font-size: 16px; color: #6b6b80; margin-bottom: 8px; font-weight: 600; }
+    .empty p  { font-size: 13px; line-height: 1.8; }
+
+    .jobs { display: flex; flex-direction: column; gap: 14px; }
+
+    .job-card { background: #13131a; border: 1px solid #1e1e28; border-radius: 14px; padding: 18px 20px; transition: border-color 0.3s; }
+    .job-card.downloading { border-color: #5b21b6; box-shadow: 0 0 20px #7c3aed12; }
+    .job-card.done    { border-color: #166534; }
+    .job-card.error   { border-color: #450a0a; }
+    .job-card.stopped { border-color: #3a2a00; }
+
+    .job-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    .job-info { flex: 1; min-width: 0; }
+    .job-label { font-size: 11px; color: #6b6b80; font-family: "SF Mono", monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 3px; }
+    .job-filename { font-size: 13px; font-weight: 600; color: #e0e0ee; }
+
+    .job-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+    .status-pill { font-size: 10px; font-weight: 700; padding: 3px 10px; border-radius: 20px; text-transform: uppercase; letter-spacing: 0.6px; white-space: nowrap; }
+    .status-pill.queued      { background: #1a1a24; color: #6b6b80; }
+    .status-pill.downloading { background: #2e1065; color: #c084fc; }
+    .status-pill.done        { background: #14532d; color: #4ade80; }
+    .status-pill.error       { background: #450a0a; color: #f87171; }
+    .status-pill.stopped     { background: #2a1a00; color: #fb923c; }
+
+    .action-btn { border: none; border-radius: 6px; font-size: 11px; font-weight: 600; padding: 4px 10px; cursor: pointer; transition: opacity 0.15s; white-space: nowrap; }
+    .stop-btn { background: #450a0a; color: #f87171; }
+    .stop-btn:hover { opacity: 0.8; }
+    .del-btn  { background: #1e1e28; color: #6b6b80; }
+    .del-btn:hover { background: #2a2a38; color: #c0c0d0; }
+
+    .progress-wrap { background: #1a1a24; border-radius: 8px; height: 8px; overflow: hidden; margin-bottom: 10px; }
+    .progress-bar { height: 100%; border-radius: 8px; background: linear-gradient(90deg, #6d28d9, #a855f7); transition: width 0.6s ease; position: relative; overflow: hidden; }
+    .progress-bar::after { content: ""; position: absolute; top: 0; left: -100%; width: 100%; height: 100%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent); animation: shimmer 1.5s infinite; }
+    @keyframes shimmer { to { left: 100%; } }
+    .progress-bar.done  { background: #16a34a; }
+    .progress-bar.done::after, .progress-bar.error::after { display: none; }
+    .progress-bar.error { background: #7f1d1d; }
+
+    .job-meta { display: flex; align-items: center; gap: 16px; font-size: 12px; flex-wrap: wrap; }
+    .pct        { font-size: 22px; font-weight: 700; color: #a855f7; line-height: 1; }
+    .total-size { color: #6b6b80; font-size: 12px; }
+    .speed      { color: #c0c0d0; }
+    .eta        { color: #9ca3af; }
+    .done-text    { color: #4ade80; font-weight: 600; font-size: 13px; }
+    .stopped-text { color: #fb923c; font-size: 12px; }
+    .err-text     { color: #f87171; font-size: 12px; }
+    .queued-text  { color: #6b6b80; font-size: 12px; }
+
+    .footer-note { text-align: center; margin-top: 32px; font-size: 11px; color: #2a2a3a; }
+  </style>
+</head>
+<body>
+<div class="header">
+  <div class="logo">⬇</div>
+  <div class="header-text">
+    <h1>VidDrop Downloads <span class="live-badge"><span class="pulse"></span> Live</span></h1>
+    <p>Keep this tab open — downloads continue even when you switch tabs</p>
+  </div>
+  <div class="server-status">
+    <span class="dot" id="dot"></span>
+    <span id="serverLabel">Connecting…</span>
+  </div>
+</div>
+
+<div class="content">
+  <div id="root">
+    <div class="empty">
+      <div class="icon">📭</div>
+      <h2>No downloads yet</h2>
+      <p>Start a download from the VidDrop extension.<br>Progress will appear here in real time.</p>
+    </div>
+  </div>
+</div>
+
+<div class="footer-note">Auto-refreshes every second &nbsp;·&nbsp; Files save to ~/Downloads/VidDrop/ &nbsp;·&nbsp; Built by <a href="https://github.com/umangpawar1995" target="_blank" style="color:#6b21a8;text-decoration:none">Umang Pawar</a></div>
+<script src="manager.js"></script>
+</body>
+</html>
